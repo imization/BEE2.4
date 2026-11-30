@@ -67,6 +67,12 @@ if __name__ == '__main__':
     # Warn if srctools Cython code isn't installed.
     utils.check_cython(LOGGER.warning)
 
+    # Source treats asset paths as case-insensitive, but on Linux srctools'
+    # RawFileSystem does not. Patch that before any assets are resolved.
+    import srctools_case_fix
+    if srctools_case_fix.apply():
+        LOGGER.info('Applied case-insensitive filesystem patch for this OS.')
+
     import app
     from BEE2_config import GEN_OPTS
     import config

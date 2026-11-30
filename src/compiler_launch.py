@@ -35,6 +35,13 @@ import utils
 
 LOGGER.info('Running "{}", version {}:', app_name, utils.BEE_VERSION)
 
+# Source treats asset paths as case-insensitive, but on Linux srctools'
+# RawFileSystem does not. Patch that before anything resolves assets, otherwise
+# the autopacker silently skips files and maps publish with ERROR models.
+import srctools_case_fix
+if srctools_case_fix.apply():
+    LOGGER.info('Applied case-insensitive filesystem patch for this OS.')
+
 if app_name == 'vbsp':
     import vbsp
     func = vbsp.main
