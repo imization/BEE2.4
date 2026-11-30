@@ -150,12 +150,12 @@ class Game:
         if os.path.isdir(self.abs_path("update")):
             priority.append("update")
         # files are definitely not here
-        blacklist = ("bin", "Soundtrack", "sdk_tools", "sdk_content")
+        blacklist = ("bin", "soundtrack", "sdk_tools", "sdk_content")
         yield from reversed(priority)
         for folder in os.listdir(self.root):
             if (os.path.isdir(self.abs_path(folder)) and
                     folder not in priority and
-                    folder not in blacklist):
+                    folder.casefold() not in blacklist):
                 yield folder
 
     def abs_path(self, path: str | Path) -> str:

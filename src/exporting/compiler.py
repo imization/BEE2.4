@@ -6,7 +6,9 @@ from pathlib import Path
 import http.client
 import io
 import json
+import os
 import shutil
+import stat
 import urllib.error
 import urllib.request
 
@@ -229,6 +231,13 @@ async def step_copy_compiler(exp_data: ExportData) -> None:
                 # if it's set read-only.
                 utils.unset_readonly(dest)
             shutil.copy(src, dest)
+            if not utils.WIN and dest.stem.casefold().startswith(('vbsp', 'vrad')):
+                # The Puzzlemaker exec()s the copied vbsp_linux/vrad_linux.
+                # shutil.copy only propagates the source file's mode, and zip
+                # extraction, copies from a Windows share and NTFS/exFAT Steam
+                # libraries all drop the executable bit - which would surface
+                # much later as a failed map compile, not as a failed export.
+                os.chmod(dest, os.stat(dest).st_mode | stat.S_IXUSR)
         except PermissionError as exc:
             # We might not have permissions, if the compiler is currently
             # running.

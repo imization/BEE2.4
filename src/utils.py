@@ -19,6 +19,7 @@ import logging
 import math
 import os
 import stat
+import subprocess
 import sys
 
 from srctools import Angle, conv_bool
@@ -205,9 +206,16 @@ def display_directory(path: Path) -> None:
     """Try and open a window with this directory."""
     if WIN:
         os.startfile(path)
-    else:
-        # TODO: Other OSes?
-        raise NotImplementedError("Can't display directory on this platform?")
+        return
+    # Reachable from the Folder menu and from the error-display server, so a
+    # missing file manager must not propagate out into the UI callback.
+    opener = 'open' if MAC else 'xdg-open'
+    try:
+        subprocess.Popen([opener, os.fspath(path)])
+    except OSError:
+        logging.getLogger('BEE2.utils').warning(
+            'Could not open "%s" - is %s installed?', path, opener,
+        )
 
 
 if TYPE_CHECKING:
@@ -572,9 +580,12 @@ if WIN:
         return int(GetAsyncKeyState(VK_SHIFT)) & 0b1000_0000_0000_0000 != 0
 else:
     def check_shift() -> bool:
-        """Check if Shift is currently held."""
+        """Check if Shift is currently held.
+
+        Not implemented outside Windows - the OS-level key state isn't portable.
+        Returning False just means the shift-key overrides are unavailable.
+        """
         return False
-    print('Need implementation of utils.check_shift()!')
 
 
 def _append_bothsides[T](deq: deque[T]) -> Generator[None, T, None]:

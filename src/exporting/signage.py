@@ -24,8 +24,8 @@ from . import STEPS, ExportData, StepResource
 
 
 LOGGER = srctools.logger.get_logger(__name__)
-SIGN_LOC: Final = 'bee2/materials/bee2/models/props_map_editor/signage/signage.vtf'
-SIGN_ANT_LOC: Final = 'bee2/materials/bee2/models/props_map_editor/signage/signage_antline.vtf'
+SIGN_LOC: Final = 'bee2/materials/BEE2/models/props_map_editor/signage/signage.vtf'
+SIGN_ANT_LOC: Final = 'bee2/materials/BEE2/models/props_map_editor/signage/signage_antline.vtf'
 
 TRANS_MISSING_SELECTED = TransToken.ui('Selected signage "{id}" does not exist.')
 TRANS_MISSING_CHILD = TransToken.ui('Signage "{id}"\'s {child} "{sub_id}" does not exist.')

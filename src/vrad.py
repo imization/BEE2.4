@@ -30,7 +30,26 @@ import utils
 LOGGER = get_logger()
 
 TEX_INVISIBLE_TOOLS = 'tools/toolsinvisible'
-TEX_INVISIBLE_PATCHED = 'bee2/invisible_noportal'
+# Must match the case of the shipped material (materials/BEE2/invisible_noportal.vmt).
+# This name is baked into the BSP handed to Valve's native VRAD, which resolves it
+# against the real filesystem - case-sensitively on Linux.
+TEX_INVISIBLE_PATCHED = 'BEE2/invisible_noportal'
+
+
+def is_bee2_resource_fsys(child_sys: FileSystem) -> bool:
+    """Check if this is one of BEE2's exported resource folders ('bee2/', 'bee2_dev/').
+
+    Matched on the folder's *basename* only. Matching anywhere in the full path
+    wrongly claims every mounted filesystem for users whose install lives under a
+    path containing 'bee2' - common on Linux, where the BEE2 checkout often sits
+    beside the game. Both the pack whitelist and the search-order priority below
+    must use this same predicate, or a filesystem can be prioritised here and
+    still blacklisted from packing.
+    """
+    return (
+        isinstance(child_sys, RawFileSystem)
+        and 'bee2' in os.path.basename(child_sys.path).casefold()
+    )
 
 
 def swap_material(bsp: BSP, src: str, dest: str) -> None:
@@ -212,7 +231,7 @@ async def main(argv: list[str]) -> None:
 
     # Special case - move the BEE2 filesystem FIRST, so we always pack files found there.
     for child_sys in fsys.systems[:]:
-        if 'bee2' in child_sys[0].path.casefold():
+        if is_bee2_resource_fsys(child_sys[0]):
             fsys.systems.remove(child_sys)
             fsys.systems.insert(0, child_sys)
 
@@ -238,7 +257,7 @@ async def main(argv: list[str]) -> None:
     # This way we can pack those, if required.
     for folder in ['scripts/bee2_snd/', 'scripts/bee_snd/']:
         for soundscript in fsys.walk_folder(folder):
-            if soundscript.path.endswith('.txt'):
+            if soundscript.path.casefold().endswith('.txt'):
                 packlist.load_soundscript(soundscript, always_include=False)
 
     LOGGER.info('Reading particles....')
@@ -281,13 +300,22 @@ async def main(argv: list[str]) -> None:
     # Exclude absolutely everything except our folder.
     for child_sys, _ in fsys.systems:
         # Add 'bee2/' and 'bee2_dev/' only.
-        if (
-            isinstance(child_sys, RawFileSystem) and
-            'bee2' in os.path.basename(child_sys.path).casefold()
-        ):
+        if is_bee2_resource_fsys(child_sys):
             pack_whitelist.add(child_sys)
         else:
             pack_blacklist.add(child_sys)
+
+    if not pack_whitelist:
+        # Everything is blacklisted, so pack_into_zip() below would silently write
+        # an empty packfile: files it skips are only reported at debug level, the
+        # compile still succeeds, and the map publishes with ERROR models and
+        # missing textures. Say so loudly instead of failing quietly.
+        LOGGER.error(
+            'No BEE2 resource filesystem was found among the mounted filesystems, so '
+            'NO custom content can be packed into this map! Anyone else loading it '
+            'will see ERROR models and missing textures. Mounted filesystems: {}',
+            [type(sys_).__name__ + ':' + str(sys_.path) for sys_, _ in fsys.systems],
+        )
 
     if config.get_bool('General', 'packfile_dump_enable'):
         dump_loc = Path(config.get_val(
